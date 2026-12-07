@@ -443,4 +443,4 @@ Please review the [HM Land Registry terms and conditions](https://www.gov.uk/gov
 
 **Jiwan Gurung**
 
-* **LinkedIn:** [Jiwan Gurung](https://www.linkedin.com/in/jiwan-gurung-792088124/)# UKPropertyPriceAnalysisSQL
+* **LinkedIn:** [Jiwan Gurung](https://www.linkedin.com/in/jiwan-gurung-792088124/)
