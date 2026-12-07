@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>UK Property Price Paid Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--bg:#f3f5f2;--card:#fff;--ink:#1c2a26;--mute:#5d6b66;--line:#dde3df;--a:#0f6b5c;--b:#d9822b;--c:#3b6ea5;--d:#a8466b;--warn:#b3401f;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121a18;--card:#1b2623;--ink:#e6efeb;--mute:#97a8a2;--line:#2c3a36;--a:#4fc1ab;--b:#f0a352;--c:#79a8dc;--d:#e283a5;--warn:#f08a68;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121a18;--card:#1b2623;--ink:#e6efeb;--mute:#97a8a2;--line:#2c3a36;--a:#4fc1ab;--b:#f0a352;--c:#79a8dc;--d:#e283a5;--warn:#f08a68;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Source Sans 3",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.5}
+h1,h2,.num{font-family:Georgia,"Times New Roman",serif}
+.wrap{max-width:1100px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:clamp(1.5rem,4vw,2.2rem);margin:0 0 4px;letter-spacing:-.01em}
+.sub{color:var(--mute);margin:0 0 18px;max-width:70ch}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.kpi .l{color:var(--mute);font-size:.85rem}
+.kpi .num{font-size:1.7rem;margin-top:2px}
+.kpi .n{font-size:.8rem;color:var(--mute)}
+.bar{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 14px;border-bottom:1px solid var(--line);padding-bottom:10px}
+.tab{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px;border-radius:999px;cursor:pointer;font:inherit}
+.tab[aria-selected="true"]{background:var(--a);border-color:var(--a);color:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tab[aria-selected="true"]{color:#08201b}}
+.tab:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--c);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+.card.full{grid-column:1/-1}
+h2{font-size:1.1rem;margin:0 0 4px}
+.cap{color:var(--mute);font-size:.88rem;margin:0 0 10px}
+.ctl{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:0 0 10px;font-size:.9rem}
+.ctl label{display:flex;gap:6px;align-items:center}
+select{font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 6px}
+.ch{position:relative;height:300px}
+.ch.sm{height:250px}
+.note{border-left:3px solid var(--b);padding:8px 12px;margin-top:10px;font-size:.9rem;background:var(--bg);border-radius:0 6px 6px 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td.r,th.r{text-align:right}
+[hidden]{display:none!important}
+footer{color:var(--mute);font-size:.8rem;margin-top:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>UK property price paid: 1995 to 2026</h1>
+<p class="sub">Interactive view of the SQL analysis on 98,103 Price Paid records. Deleted records (status D) are excluded, leaving 96,551 transactions.</p>
+
+<div class="kpis">
+ <div class="kpi"><div class="l">Valid transactions</div><div class="num">96,551</div><div class="n">1,552 deleted records removed</div></div>
+ <div class="kpi"><div class="l">Average price</div><div class="num" id="kAvg">£414,105</div><div class="n" id="kAvgN">All property types</div></div>
+ <div class="kpi"><div class="l">Median price</div><div class="num" id="kMed">£290,000</div><div class="n" id="kMedN">All property types</div></div>
+ <div class="kpi"><div class="l">Highest sale</div><div class="num" id="kMax">£250.9m</div><div class="n" id="kMaxN">Woking, Surrey (Other)</div></div>
+</div>
+<div class="ctl"><label><input type="checkbox" id="exO"> Exclude “Other” (O) property type from the headline figures</label></div>
+
+<div class="bar" role="tablist" id="tabs">
+ <button class="tab" role="tab" data-t="trends" aria-selected="true">Trends</button>
+ <button class="tab" role="tab" data-t="mix" aria-selected="false">Property mix</button>
+ <button class="tab" role="tab" data-t="geo" aria-selected="false">Locations</button>
+ <button class="tab" role="tab" data-t="dq" aria-selected="false">Data quality</button>
+</div>
+
+<section id="trends" class="grid">
+ <div class="card full">
+  <h2>Yearly market trend</h2>
+  <p class="cap">Average price, volume or year-on-year change, by transfer year.</p>
+  <div class="ctl">
+   <label>Metric <select id="metric"><option value="avg">Average price (£)</option><option value="n">Transactions</option><option value="yoy">Year-on-year change (%)</option></select></label>
+   <label>From <input type="range" id="from" min="1995" max="2025" value="1995"> <b id="fromV">1995</b></label>
+   <label><input type="checkbox" id="log"> Log scale</label>
+  </div>
+  <div class="ch"><canvas id="cYear"></canvas></div>
+  <div class="note">2018 average jumped 206.74% to £1.59m, then fell 53.43% in 2019. The Other category drove it: its 2018 average was £2.38m versus £637k in 2017, with one £53.5m London sale. Without Other, 2018 still rose about 30.2% (£377,494 to £491,578).</div>
+ </div>
+ <div class="card full">
+  <h2>Monthly activity, 2025 and 2026</h2>
+  <p class="cap">Volumes jump sharply from late 2025 (peak: 28,056 in August 2026), so recent data may be incomplete or irregular. Compare with caution.</p>
+  <div class="ch"><canvas id="cMonth"></canvas></div>
+ </div>
+</section>
+
+<section id="mix" class="grid" hidden>
+ <div class="card">
+  <h2>Property type</h2>
+  <div class="ctl"><label>Show <select id="typeM"><option value="avg">Average price</option><option value="n">Transactions</option></select></label></div>
+  <div class="ch sm"><canvas id="cType"></canvas></div>
+ </div>
+ <div class="card">
+  <h2>New build vs established</h2>
+  <p class="cap">Percentage difference in average price (new build vs established).</p>
+  <div class="ch sm"><canvas id="cNew"></canvas></div>
+ </div>
+ <div class="card">
+  <h2>Price bands</h2>
+  <div class="ch sm"><canvas id="cBand"></canvas></div>
+ </div>
+ <div class="card">
+  <h2>Freehold vs leasehold</h2>
+  <div class="ch sm"><canvas id="cTen"></canvas></div>
+  <p class="cap" style="margin-top:8px">Freehold averages £436,076; leasehold £335,724.</p>
+ </div>
+ <div class="card full">
+  <h2>Average vs median</h2>
+  <p class="cap">Removing Other cuts the average by about 14.3% (£414,105 to £362,306) but barely moves the median (£290,000 to £289,500). A few very large deals inflate the mean, so the median is the better guide.</p>
+  <div class="ch sm"><canvas id="cAM"></canvas></div>
+ </div>
+</section>
+
+<section id="geo" class="grid" hidden>
+ <div class="card">
+  <h2>Counties</h2>
+  <div class="ctl"><label>Rank by <select id="cM"><option value="n">Transaction volume (top 10)</option><option value="avg">Average price (top 10, 100+ sales)</option></select></label></div>
+  <div class="ch"><canvas id="cCounty"></canvas></div>
+ </div>
+ <div class="card">
+  <h2>Towns and cities (top 10 by volume)</h2>
+  <div class="ctl"><label>Show <select id="tM"><option value="n">Transactions</option><option value="avg">Average price</option></select></label></div>
+  <div class="ch"><canvas id="cTown"></canvas></div>
+ </div>
+ <div class="card full">
+  <h2>Most affordable counties (100+ sales)</h2>
+  <p class="cap">All sit well below the dataset average of £414,105.</p>
+  <div class="ch sm"><canvas id="cCheap"></canvas></div>
+ </div>
+</section>
+
+<section id="dq" class="grid" hidden>
+ <div class="card">
+  <h2>Record status</h2>
+  <div class="ch sm"><canvas id="cStat"></canvas></div>
+  <p class="cap" style="margin-top:8px">A = added, C = changed, D = deleted. Active records rose from 74% (2024) to 98% (2026).</p>
+ </div>
+ <div class="card">
+  <h2>Missing values</h2>
+  <div class="ch sm"><canvas id="cNull"></canvas></div>
+  <p class="cap" style="margin-top:8px">Address fields kept as NULL. No rows removed.</p>
+ </div>
+ <div class="card full">
+  <h2>Ten highest sales</h2>
+  <p class="cap">All ten are type Other, so likely commercial or non-standard deals.</p>
+  <div class="scroll"><table id="tTop"><thead><tr><th>Date</th><th class="r">Price</th><th>Type</th><th>Town</th><th>County</th></tr></thead><tbody></tbody></table></div>
+ </div>
+ <div class="card full">
+  <h2>Low prices</h2>
+  <div class="note" style="margin-top:0">51 sales under £1,000 (about 0.05%). Excluding them lifts the average by just £218.61, so they have little effect.</div>
+ </div>
+</section>
+
+<footer>Source: your SQL script results (MySQL, pp_clean, record_status ≠ D). 2026 covers January to September only.</footer>
+</div>
+
+<script>
+const Y=[],yr=[];for(let i=1995;i<=2026;i++)yr.push(i);
+const N=[28,50,69,48,51,53,78,81,69,61,79,102,86,52,40,40,30,27,42,56,79,208,95,96,132,324,335,332,441,1064,19343,72960];
+const A=[72266,69023,92511,120455,148267,174293,157563,173336,194356,193827,226722,272479,338545,286631,205463,245690,273539,356681,417922,450687,516976,448125,519694,1594123,742433,756285,618670,785232,601977,684372,501092,382321];
+const YOY=A.map((v,i)=>i?+((v-A[i-1])/A[i-1]*100).toFixed(2):null);
+const ML=["Jan 25","Feb 25","Mar 25","Apr 25","May 25","Jun 25","Jul 25","Aug 25","Sep 25","Oct 25","Nov 25","Dec 25","Jan 26","Feb 26","Mar 26","Apr 26","May 26","Jun 26","Jul 26","Aug 26","Sep 26"];
+const MN=[125,139,332,145,177,328,258,415,844,2350,6280,7950,2022,714,2301,6681,5403,2286,5278,28056,20219];
+const MA=[1230095,714781,514942,966547,522757,586679,574825,522639,562073,498914,445481,507393,425480,571345,425452,435392,450406,448700,368651,354124,365881];
+const TYPES=[["Other",5684,1242186],["Detached",22802,511108],["Semi-detached",26476,325353],["Flats",16145,312778],["Terraced",25444,298836]];
+const NEWD=[["Flats",50.74],["Terraced",5.32],["Semi-detached",-8.82],["Detached",-16.44],["Other",-29.49]];
+const BANDS=[["Under £100k",5807],["£100k–249k",32692],["£250k–499k",39801],["£500k–749k",10856],["£750k–999k",3587],["£1m+",3808]];
+const CN=[["Greater London",11181,831237],["Greater Manchester",4429,325482],["West Yorkshire",3736,301296],["West Midlands",3557,290603],["Kent",2812,422160],["Essex",2671,459714],["Lancashire",2449,247726],["Hampshire",2279,480044],["Merseyside",2240,258378],["South Yorkshire",2103,268423]];
+const CA=[["Greater London",831237],["Surrey",796732],["Windsor & Maidenhead",676957],["Hertfordshire",596189],["Buckinghamshire",586046],["Brighton & Hove",584512],["Wokingham",565177],["Oxfordshire",514271],["Milton Keynes",512430],["Bracknell Forest",493371]];
+const TW=[["London",7085,957379],["Bristol",1622,420993],["Manchester",1598,368281],["Birmingham",1311,303029],["Nottingham",1281,287743],["Liverpool",1091,237727],["Leeds",1022,370524],["Sheffield",819,258107],["Leicester",799,366603],["Norwich",775,331857]];
+const CHEAP=[["Hull",149814],["N E Lincolnshire",165973],["County Durham",167615]];
+const TOP=[["2025-12-22",250900000,"O","Woking","Surrey"],["2020-12-22",111579102,"O","London","Greater London"],["2026-05-15",70500000,"O","London","Greater London"],["2025-09-01",62700000,"O","London","Greater London"],["2025-11-12",58200000,"O","Uckfield","East Sussex"],["2018-05-14",53500000,"O","London","Greater London"],["2026-07-27",49750000,"O","Swindon","Swindon"],["2026-03-19",43878177,"O","Brighton","Brighton and Hove"],["2025-07-31",42312215,"O","London","Greater London"],["2026-05-01",41185000,"O","Barnsley","South Yorkshire"]];
+const NULLS=[["SAON",87.55],["Locality",61.05],["Street",1.83],["Postcode",0.25]];
+
+const $=id=>document.getElementById(id);
+const gbp=v=>"£"+Math.round(v).toLocaleString("en-GB");
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const charts={};
+function mk(id,cfg){
+  if(charts[id])charts[id].destroy();
+  const ink=css("--mute"),line=css("--line");
+  Chart.defaults.color=ink;Chart.defaults.borderColor=line;Chart.defaults.font.family='system-ui,-apple-system,"Segoe UI",sans-serif';
+  cfg.options=Object.assign({responsive:true,maintainAspectRatio:false},cfg.options||{});
+  charts[id]=new Chart($(id),cfg);
+}
+const fmtAxis=v=>v>=1e6?"£"+(v/1e6).toFixed(1)+"m":v>=1e3?"£"+(v/1e3)+"k":"£"+v;
+const noLeg={plugins:{legend:{display:false}}};
+
+function kpis(){
+  const x=$("exO").checked;
+  $("kAvg").textContent=x?"£362,306":"£414,105";
+  $("kMed").textContent=x?"£289,500":"£290,000";
+  $("kMax").textContent=x?"£36.0m":"£250.9m";
+  $("kMaxN").textContent=x?"Terraced property":"Woking, Surrey (Other)";
+  const t=x?"Excluding Other (90,867 sales)":"All property types";
+  $("kAvgN").textContent=t;$("kMedN").textContent=t;
+}
+
+function trends(){
+  const f=+$("from").value,i0=f-1995,m=$("metric").value,lg=$("log").checked;
+  $("fromV").textContent=f;
+  const lab=yr.slice(i0),d=(m==="avg"?A:m==="n"?N:YOY).slice(i0);
+  const col=css(m==="avg"?"--a":m==="n"?"--c":"--b");
+  const cfg={type:m==="yoy"?"bar":"line",data:{labels:lab,datasets:[{data:d,borderColor:col,backgroundColor:col,pointRadius:3,tension:.2,borderWidth:2}]},
+   options:{...noLeg,scales:{y:{type:lg&&m!=="yoy"?"logarithmic":"linear",ticks:{callback:v=>m==="avg"?fmtAxis(v):m==="yoy"?v+"%":v.toLocaleString("en-GB")}}},
+   plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>m==="avg"?gbp(c.parsed.y):m==="yoy"?c.parsed.y+"%":c.parsed.y.toLocaleString("en-GB")+" sales"}}}}};
+  mk("cYear",cfg);
+  mk("cMonth",{type:"bar",data:{labels:ML,datasets:[{label:"Transactions",data:MN,backgroundColor:css("--c"),yAxisID:"y"},{label:"Average price",type:"line",data:MA,borderColor:css("--b"),backgroundColor:css("--b"),yAxisID:"y1",tension:.2,pointRadius:2}]},
+   options:{scales:{y:{title:{display:true,text:"Transactions"}},y1:{position:"right",grid:{drawOnChartArea:false},ticks:{callback:fmtAxis}}},plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+": "+(c.datasetIndex?gbp(c.parsed.y):c.parsed.y.toLocaleString("en-GB"))}}}}});
+}
+
+function mix(){
+  const tm=$("typeM").value;
+  mk("cType",{type:"bar",data:{labels:TYPES.map(t=>t[0]),datasets:[{data:TYPES.map(t=>tm==="avg"?t[2]:t[1]),backgroundColor:css("--a")}]},
+   options:{...noLeg,scales:{y:{ticks:{callback:v=>tm==="avg"?fmtAxis(v):v.toLocaleString("en-GB")}}}}});
+  mk("cNew",{type:"bar",data:{labels:NEWD.map(t=>t[0]),datasets:[{data:NEWD.map(t=>t[1]),backgroundColor:NEWD.map(t=>t[1]>=0?css("--a"):css("--d"))}]},
+   options:{indexAxis:"y",...noLeg,scales:{x:{ticks:{callback:v=>v+"%"}}}}});
+  mk("cBand",{type:"bar",data:{labels:BANDS.map(t=>t[0]),datasets:[{data:BANDS.map(t=>t[1]),backgroundColor:css("--c")}]},
+   options:{...noLeg,scales:{y:{ticks:{callback:v=>v.toLocaleString("en-GB")}}}}});
+  mk("cTen",{type:"doughnut",data:{labels:["Freehold (78.1%)","Leasehold (21.9%)"],datasets:[{data:[75412,21139],backgroundColor:[css("--a"),css("--b")],borderWidth:0}]}});
+  mk("cAM",{type:"bar",data:{labels:["All types","Excluding Other"],datasets:[{label:"Average",data:[414105,362306],backgroundColor:css("--b")},{label:"Median",data:[290000,289500],backgroundColor:css("--a")}]},
+   options:{scales:{y:{ticks:{callback:fmtAxis}}},plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+": "+gbp(c.parsed.y)}}}}});
+}
+
+function geo(){
+  const cm=$("cM").value,tm=$("tM").value;
+  const cd=cm==="n"?CN.map(r=>[r[0],r[1]]):CA;
+  mk("cCounty",{type:"bar",data:{labels:cd.map(r=>r[0]),datasets:[{data:cd.map(r=>r[1]),backgroundColor:css("--a")}]},
+   options:{indexAxis:"y",...noLeg,scales:{x:{ticks:{callback:v=>cm==="avg"?fmtAxis(v):v.toLocaleString("en-GB")}}}}});
+  mk("cTown",{type:"bar",data:{labels:TW.map(r=>r[0]),datasets:[{data:TW.map(r=>tm==="n"?r[1]:r[2]),backgroundColor:css("--c")}]},
+   options:{indexAxis:"y",...noLeg,scales:{x:{ticks:{callback:v=>tm==="avg"?fmtAxis(v):v.toLocaleString("en-GB")}}}}});
+  mk("cCheap",{type:"bar",data:{labels:CHEAP.map(r=>r[0]),datasets:[{data:CHEAP.map(r=>r[1]),backgroundColor:css("--b")}]},
+   options:{...noLeg,scales:{y:{ticks:{callback:fmtAxis}}}}});
+}
+
+function dq(){
+  mk("cStat",{type:"doughnut",data:{labels:["A: added (95.30%)","C: changed (3.12%)","D: deleted (1.58%)"],datasets:[{data:[93495,3056,1552],backgroundColor:[css("--a"),css("--b"),css("--d")],borderWidth:0}]}});
+  mk("cNull",{type:"bar",data:{labels:NULLS.map(r=>r[0]),datasets:[{data:NULLS.map(r=>r[1]),backgroundColor:css("--d")}]},
+   options:{indexAxis:"y",...noLeg,scales:{x:{max:100,ticks:{callback:v=>v+"%"}}}}});
+  $("tTop").querySelector("tbody").innerHTML=TOP.map(r=>`<tr><td>${r[0]}</td><td class="r">${gbp(r[1])}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td></tr>`).join("");
+}
+
+const R={trends,mix,geo,dq};let cur="trends";
+function show(t){
+  cur=t;
+  document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",b.dataset.t===t));
+  ["trends","mix","geo","dq"].forEach(s=>$(s).hidden=s!==t);
+  R[t]();
+}
+$("tabs").addEventListener("click",e=>{const b=e.target.closest(".tab");if(b)show(b.dataset.t)});
+["metric","from","log"].forEach(i=>$(i).addEventListener("input",trends));
+$("typeM").addEventListener("input",mix);
+["cM","tM"].forEach(i=>$(i).addEventListener("input",geo));
+$("exO").addEventListener("input",kpis);
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>R[cur]());
+kpis();show("trends");
+</script>
+</body>
+</html>
